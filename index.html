@@ -274,6 +274,7 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .miss-p:active{border-color:var(--brass)}
 .miss-p .ini,.miss-p .av{width:24px;height:24px;font-size:11px}
 .win-card{margin-bottom:4px}
+.draft-st{margin-top:-4px}
 .seen{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}
 .seen-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .seen-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--brass);background:transparent;color:var(--brass);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
@@ -934,6 +935,11 @@ const fmtAgo=t=>dm(new Date(t));
 function edNotes(){return Object.entries(S.notes||{}).filter(([,n])=>n.year===S.edition.year).sort((a,b)=>b[1].at-a[1].at)}
 function edFiles(){return Object.entries(S.files||{}).filter(([,f])=>f.year===S.edition.year&&f.kind!=='group').sort((a,b)=>b[1].at-a[1].at)}
 function groupPhoto(y){const e=Object.entries(S.files||{}).find(([,f])=>f.kind==='group'&&f.year===y);return e?Object.assign({id:e[0]},e[1]):null}
+// Draft of a new notice, kept on this phone while it is being written
+const draftKey=()=>'lmm-draft-note-'+ME;
+function noteDraft(){try{return localStorage.getItem(draftKey())||''}catch(e){return UI.draftMem||''}}
+function saveDraft(v){try{v?localStorage.setItem(draftKey(),v):localStorage.removeItem(draftKey())}catch(e){UI.draftMem=v}
+  const st=$('#draft-st');if(st)st.hidden=!v.trim()}
 function boardHTML(manage){
   const ns=edNotes(),fs=edFiles();
   if(!manage&&!ns.length&&!fs.length)return '';
@@ -943,10 +949,11 @@ function boardHTML(manage){
     ${fs.length?`<div class="list">${fs.map(([id,f])=>`<div class="row">${f.type.startsWith('image/')?`<button data-a="viewfile" data-id="${id}" aria-label="Ver ${esc(f.name)}" style="padding:0;border:1px solid var(--line-strong);background:none;width:52px;height:52px;flex:none"><img src="${f.data}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></button>`:`<span class="ini" style="border-radius:2px;font:600 10px var(--f-sans);letter-spacing:.1em">${esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span>`}
       <div class="nm"><b>${esc(f.name)}</b>${f.caption?`<span style="font-size:14px;white-space:pre-line">${esc(f.caption)}</span>`:''}<small>${fmtSize(f.size)} · ${by(f.by)} · ${fmtAgo(f.at)}${commentsFor('file:'+id).length?' · '+plural(commentsFor('file:'+id).length,'comentário','comentários'):''}</small></div>
       <button class="txt-btn link" data-a="viewfile" data-id="${id}">Ver</button>${manage?`<button class="txt-btn" data-a="rmfile" data-id="${id}">Apagar</button>`:''}</div>`).join('')}</div>`:''}
-    ${manage?`<label class="f" for="note-text">Novo aviso<textarea id="note-text" placeholder="Ex.: O restaurante está confirmado. Menu em anexo."></textarea></label>
+    ${manage?`<label class="f" for="note-text">Novo aviso<textarea id="note-text" placeholder="Ex.: O restaurante está confirmado. Menu em anexo.">${esc(noteDraft())}</textarea></label>
+      <p class="note draft-st" id="draft-st"${noteDraft()?'':' hidden'}>Rascunho guardado neste telemóvel. <button class="txt-btn inline" data-a="dropdraft">Descartar</button></p>
       <div class="btn-row"><button class="btn sm brass" data-a="addnote">Publicar aviso</button>
       <label class="btn sm" for="file-in" style="display:inline-flex;align-items:center;cursor:pointer">Anexar ficheiro</label><input type="file" id="file-in" accept="image/*,application/pdf,.doc,.docx" hidden></div>
-      <p class="note">Escreva o texto e depois anexe, se quiser, uma imagem ou PDF (até ${ONLINE?'650 KB':'1,5 MB'}): fica tudo no mesmo aviso. Aparece em destaque no separador Jantar, marcado como «Novo» até cada membro o abrir.</p>`:''}
+      <p class="note">Escreva o texto e depois anexe, se quiser, uma imagem ou PDF (até ${ONLINE?'650 KB':'1,5 MB'}): fica tudo no mesmo aviso. Aparece em destaque no separador Jantar, com contorno dourado até cada membro o abrir. O texto fica guardado como rascunho enquanto escreve.</p>`:''}
   </section>`;
 }
 /* ---------- Avisos for members: stand-out cards, "Novo" until opened, full view with comments ---------- */
@@ -1890,7 +1897,7 @@ function closeProfile(fromHistory){
   if(!fromHistory&&history.state&&history.state.lmmSheet)history.back();
 }
 window.addEventListener('popstate',()=>{if(UI.profileOpen)closeProfile(true)});
-document.addEventListener('input',ev=>{if(ev.target.id==='q'){UI.q=ev.target.value;$('#rules').innerHTML=rulesList()}});
+document.addEventListener('input',ev=>{if(ev.target.id==='note-text'){saveDraft(ev.target.value);return}if(ev.target.id==='q'){UI.q=ev.target.value;$('#rules').innerHTML=rulesList()}});
 
 /* ====================================================================== actions */
 // Everything only the Committee may do. The online version enforces the same list on the server.
@@ -1964,7 +1971,7 @@ document.addEventListener('change',async ev=>{
     const doc={year:S.edition.year,name:f.name,type:f.type||'application/octet-stream',size:f.size,data:r.result,by:m.id,at:Date.now()};if(cap)doc.caption=cap;
     Store.set('files.'+fid,doc);
     if(!Store.persist()){Store.set('files.'+fid,undefined);Store.persist();toast(ONLINE?'Ficheiro grande demais':'Sem espaço no modo de teste');return}
-    if(ta)ta.value='';render();toast(cap?'Aviso publicado com anexo':'Ficheiro publicado');
+    if(ta)ta.value='';if(cap)saveDraft('');render();toast(cap?'Aviso publicado com anexo':'Ficheiro publicado');
     Promise.resolve(Remote.lastCommit).then(()=>notify('noticefile',{id:fid}))};
   r.readAsDataURL(f);
 });
@@ -1998,7 +2005,8 @@ document.addEventListener('click',ev=>{
     case 'rmmedia':{const x=S.media[id];if(!x||!(x.by===m.id||m.committee)){toast('Só o autor ou a Comissão pode apagar');return}
       if(UI.confirm!=='rmm-'+id){UI.confirm='rmm-'+id;el.textContent='Confirmar?';el.style.color='var(--wine-ink)';return}
       UI.confirm=null;const wasSheet=!!$('#layer').innerHTML;Store.one('media.'+id,undefined);if(wasSheet)viewAlbum(x.year);toast('Apagado do álbum');return}
-    case 'addnote':{const t=$('#note-text').value.trim();if(!t){toast('Escreva o aviso');return}const nid='n'+Date.now().toString(36);Store.one('notes.'+nid,{year:S.edition.year,text:t,by:m.id,at:Date.now()});notify('notice',{id:nid});toast('Aviso publicado');return}
+    case 'addnote':{const t=$('#note-text').value.trim();if(!t){toast('Escreva o aviso');return}const nid='n'+Date.now().toString(36);saveDraft('');Store.one('notes.'+nid,{year:S.edition.year,text:t,by:m.id,at:Date.now()});notify('notice',{id:nid});toast('Aviso publicado');return}
+    case 'dropdraft':{saveDraft('');const ta=$('#note-text');if(ta)ta.value='';toast('Rascunho descartado');return}
     case 'rmnote':case 'rmfile':{const t=(a==='rmnote'?'note:':'file:')+id;
       commentsFor(t).forEach(([cid])=>Store.set('comments.'+cid,undefined));
       Object.keys(S.reacts||{}).filter(r=>S.reacts[r].target===t).forEach(r=>Store.set('reacts.'+r,undefined));
