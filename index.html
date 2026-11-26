@@ -427,7 +427,9 @@ input.sw:disabled{opacity:.5;cursor:default}
 .av-fn{display:flex;flex-direction:column;min-width:0}
 .av-fn b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av-fn small{font-size:12px;color:var(--faint)}
-.av-by{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin-top:-2px}
+.av-by{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-top:-2px}
+.av-who{min-width:0;overflow-wrap:anywhere}
+.av-by .av-seen{flex:none;margin-left:auto}
 .av-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);border-top:1px solid var(--line-soft);padding-top:12px}
 .av-cc{display:inline-flex;align-items:center;gap:4px;color:var(--brass);font-weight:600}
 .av-cc svg{width:14px;height:14px}
@@ -988,7 +990,7 @@ function noticeCard(x){
     ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&isImg(f)?`<img class="av-img" src="${f.data}" alt="${esc(f.name)}" loading="lazy">`:''}
     ${f&&!isImg(f)?`<span class="av-file"><span class="ext">${ext}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${isPdf(f)?' · toque para ler':''}</small></span></span>`:''}
-    <span class="av-by">${S.people[x.by]?esc(S.people[x.by].name):'Comissão'} · ${fmtAgo(x.at)}${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por">${CHECK}${seenBy(x.key).length}</span>`:''}</span>
+    <span class="av-by"><span class="av-who">${S.people[x.by]?esc(S.people[x.by].name):'Comissão'} · ${fmtAgo(x.at)}</span>${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por ${seenBy(x.key).length}" aria-label="Visto por ${seenBy(x.key).length}">${CHECK}${seenBy(x.key).length}</span>`:''}</span>
     <span class="av-foot"><button class="av-like${liked?' on':''}" data-a="likenotice" data-id="${x.key}" aria-pressed="${liked}" aria-label="${liked?'Retirar o bigodaço':'Dar um bigodaço'}${lk.length?' ('+lk.length+')':''}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}${lk.length?`<span>${lk.length}</span>`:''}</button><span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>
   </article>`;
 }
