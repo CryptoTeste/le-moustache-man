@@ -292,8 +292,9 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .av-meta{display:inline-flex;align-items:center;gap:14px}
 .av-seen{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-weight:600}
 .av-seen svg{width:13px;height:13px}
-.av-like{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:600}
-.av-like svg{width:22px;height:9px}
+.av-like{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;margin:-8px 0;border:1px solid var(--line);border-radius:99px;background:none;color:var(--muted);font:600 12px var(--f-sans);cursor:pointer}
+.av-like svg{width:26px;height:10px}
+.av-like:active{transform:scale(.94)}
 .av-like.on{color:var(--brass)}
 .txt-btn.link{color:var(--brass)}
 .amenu{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
@@ -981,13 +982,14 @@ function seenHTML(key){
 function noticeCard(x){
   const un=isUnread(x),cc=commentsFor(x.key).length,f=x.f;
   const ext=f?esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase()):'';
-  return `<button class="aviso${un?' unread':''}" data-a="opennotice" data-id="${x.key}" aria-label="Abrir aviso${un?' (novo)':''}">
+  const lk=likedBy(x.key),liked=lk.includes(ME);
+  return `<article class="aviso${un?' unread':''}" data-a="opennotice" data-id="${x.key}" role="button" tabindex="0" aria-label="Abrir aviso${un?' (novo)':''}">
     <span class="av-top"><span class="av-eyebrow">${fmtAgo(x.at)}</span></span>
     ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&isImg(f)?`<img class="av-img" src="${f.data}" alt="${esc(f.name)}" loading="lazy">`:''}
     ${f&&!isImg(f)?`<span class="av-file"><span class="ext">${ext}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${isPdf(f)?' · toque para ler':''}</small></span></span>`:''}
-    <span class="av-foot"><span>${S.people[x.by]?esc(S.people[x.by].name):'Comissão'}</span><span class="av-meta">${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por">${CHECK}${seenBy(x.key).length}</span>`:''}${likedBy(x.key).length?`<span class="av-like${likedBy(x.key).includes(ME)?' on':''}">${STACHE_LIKE.replace('FILL','currentColor')}${likedBy(x.key).length}</span>`:''}<span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span></span>
-  </button>`;
+    <span class="av-foot"><span>${S.people[x.by]?esc(S.people[x.by].name):'Comissão'}</span><span class="av-meta">${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por">${CHECK}${seenBy(x.key).length}</span>`:''}<button class="av-like${liked?' on':''}" data-a="likenotice" data-id="${x.key}" aria-pressed="${liked}" aria-label="${liked?'Retirar o bigodaço':'Dar um bigodaço'}${lk.length?' ('+lk.length+')':''}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}${lk.length?`<span>${lk.length}</span>`:''}</button><span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span></span>
+  </article>`;
 }
 function noticesHTML(){
   const list=edNotices();if(!list.length)return '';
@@ -1811,6 +1813,7 @@ function vPerfil(){
 const detKey=d=>{const sm=d.querySelector('summary');return (d.dataset.key||(sm?sm.textContent:'')).replace(/[\d·]+/g,'').replace(/\s+/g,' ').trim()};
 function openDetails(root){return [...root.querySelectorAll('details')].filter(d=>d.open).map(detKey)}
 function restoreDetails(root,keys){if(!keys.length)return;root.querySelectorAll('details').forEach(d=>{if(keys.includes(detKey(d)))d.open=true})}
+document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.getAttribute&&t.getAttribute('role')==='button'&&t.dataset.a){e.preventDefault();t.click()}});
 function render(){
   if(ONLINE&&!Remote.ready){$('#meBtn').hidden=true;document.querySelector('.tabs').hidden=true;$('#app').innerHTML=Remote.view();return}
   const m=me(),r=route();
@@ -1988,7 +1991,7 @@ document.addEventListener('click',ev=>{
       Store.one('comments.'+cid,{target:id,by:m.id,text:t.slice(0,500),at:Date.now()});ta.value='';refreshNotice();
       const l=$('#cm-list');if(l)l.lastElementChild&&l.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
       Promise.resolve(Remote.lastCommit).then(()=>notify('comment',{id:cid}));return}
-    case 'likenotice':{if(!noticeByKey(id))return;const rid=reactId(id,'like',m.id);
+    case 'likenotice':{if(!noticeByKey(id))return;const rid=reactId(id,'like',m.id);if(!S.reacts[rid]){markRead(id);markNoticeSeen(id)}
       Store.one('reacts.'+rid,S.reacts[rid]?undefined:{target:id,kind:'like',by:m.id,at:Date.now()});refreshNotice();return}
     case 'rmcomment':Store.one('comments.'+id,undefined);refreshNotice();toast('Comentário apagado');return;
     case 'closesheet':if(ev.target===el||el.tagName==='BUTTON'){UI.noticeOpen=null;UI.proxy=null;UI.personOpen=null;UI.confirm=null;closeLayer()}return;
