@@ -292,6 +292,9 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .av-meta{display:inline-flex;align-items:center;gap:14px}
 .av-seen{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-weight:600}
 .av-seen svg{width:13px;height:13px}
+.seen-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.share-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:99px;background:none;color:var(--ink);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.share-btn svg{width:16px;height:16px}
 .av-like{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;margin:-6px 0 -6px -2px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--muted);font:600 12px var(--f-sans);cursor:pointer}
 .av-like svg{width:26px;height:10px}
 .av-like:active{transform:scale(.94)}
@@ -970,11 +973,26 @@ const seenBy=key=>reactsOf(key,'seen');
 const likedBy=key=>reactsOf(key,'like');
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function markNoticeSeen(key){const m=me(),x=noticeByKey(key);if(!m||!x||x.by===m.id)return;const rid=reactId(key,'seen',m.id);if(!S.reacts[rid])Store.set('reacts.'+rid,{target:key,kind:'seen',by:m.id,at:Date.now()}),Store.persist()}
+// Share a notice to WhatsApp (or any app): the phone's share sheet, with the image or PDF when there is one.
+// The link is the app's plain address, never the member's personal link.
+async function shareNotice(key){
+  const x=noticeByKey(key);if(!x)return;const f=x.f;
+  const url=location.origin+location.pathname+'#jantar';
+  const text=['Aviso da Comissão · Le Moustache Man',x.text||(f?f.name:''),url].filter(Boolean).join('\n\n');
+  try{
+    if(navigator.share){
+      if(f&&f.data&&navigator.canShare){const file=new File([dataBytes(f.data)],f.name||'aviso',{type:f.type||'application/octet-stream'});
+        if(navigator.canShare({files:[file]})){await navigator.share({files:[file],text,title:'Aviso da Comissão'});return}}
+      await navigator.share({text,title:'Aviso da Comissão'});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
 function seenHTML(key){
   const m=me(),x=noticeByKey(key);if(!m||!x)return '';
   const likes=likedBy(key),liked=likes.includes(m.id),names=likes.map(id=>S.people[id].name);
   const likeTxt=!likes.length?'Bigodaço':likes.length===1?`${esc(names[0])} deu um bigodaço`:`${likes.length} bigodaços`;
-  let html=`<footer><button class="like ${liked?'on':''}" data-a="likenotice" data-id="${key}" aria-pressed="${liked}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}<span>${likeTxt}</span></button></footer>`;
+  let html=`<footer class="seen-foot"><button class="like ${liked?'on':''}" data-a="likenotice" data-id="${key}" aria-pressed="${liked}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}<span>${likeTxt}</span></button>
+    <button class="share-btn" data-a="sharenotice" data-id="${key}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Partilhar</button></footer>`;
   if(m.committee){const ids=seenBy(key),missing=invited().filter(p=>p.id!==x.by&&!ids.includes(p.id));
     html+=`<details class="grp seen-det" data-key="seen"><summary>Visto por ${ids.length} de ${ids.length+missing.length}</summary>
       <p class="note" style="padding-bottom:10px">Só a Comissão vê esta lista. Conta como visto quando a pessoa abre o aviso.</p>
@@ -1994,6 +2012,7 @@ document.addEventListener('click',ev=>{
       Store.one('comments.'+cid,{target:id,by:m.id,text:t.slice(0,500),at:Date.now()});ta.value='';refreshNotice();
       const l=$('#cm-list');if(l)l.lastElementChild&&l.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
       Promise.resolve(Remote.lastCommit).then(()=>notify('comment',{id:cid}));return}
+    case 'sharenotice':shareNotice(id);return;
     case 'likenotice':{if(!noticeByKey(id))return;const rid=reactId(id,'like',m.id);if(!S.reacts[rid]){markRead(id);markNoticeSeen(id)}
       Store.one('reacts.'+rid,S.reacts[rid]?undefined:{target:id,kind:'like',by:m.id,at:Date.now()});refreshNotice();return}
     case 'rmcomment':Store.one('comments.'+id,undefined);refreshNotice();toast('Comentário apagado');return;
