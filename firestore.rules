@@ -86,14 +86,16 @@ service cloud.firestore {
         && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
       allow delete: if isCommittee() || (isMember() && resource.data.by == meId());
     }
-    // "Visto" reactions on the Committee's notices: one per member per notice, written only by that member.
+    // Reactions on the Committee's notices: 'seen' (recorded when a member opens the notice) and 'like'.
+    // One of each per member per notice, written only by that member.
     match /reacts/{id} {
       allow read: if isMember();
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['target', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['target', 'kind', 'by', 'at'])
+        && request.resource.data.kind in ['seen', 'like']
         && request.resource.data.by == meId()
         && request.resource.data.target is string
-        && id == request.resource.data.target + '__' + meId();
+        && id == request.resource.data.target + '__' + request.resource.data.kind + '__' + meId();
       allow delete: if isCommittee() || (isMember() && resource.data.by == meId());
     }
     match /photos/{pid} {
