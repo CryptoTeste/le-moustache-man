@@ -274,6 +274,25 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .miss-p:active{border-color:var(--brass)}
 .miss-p .ini,.miss-p .av{width:24px;height:24px;font-size:11px}
 .win-card{margin-bottom:4px}
+.seen{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:20px}
+.seen-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.seen-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--brass);background:transparent;color:var(--brass);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.seen-btn svg{width:16px;height:16px}
+.seen-btn.on{background:var(--brass);color:var(--on-brass)}
+@media (prefers-reduced-motion:no-preference){.seen-btn.on svg{animation:pop .4s cubic-bezier(.2,1.6,.4,1)}}
+.seen-av{display:flex}
+.seen-av .ini{width:28px;height:28px;font-size:12px;margin-left:-8px;background:var(--surface-2);box-shadow:0 0 0 2px var(--bg)}
+.seen-av .ini:first-child{margin-left:0}
+.seen-det{margin-top:4px}
+.seen-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:4px 0 18px}
+.seen-cols>div{display:flex;flex-direction:column;gap:10px;min-width:0}
+.seen-p{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.seen-p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seen-p .ini{width:26px;height:26px;font-size:11px}
+.av-meta{display:inline-flex;align-items:center;gap:14px}
+.av-seen{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-weight:600}
+.av-seen svg{width:13px;height:13px}
+.av-seen.on{color:var(--green)}
 .txt-btn.link{color:var(--brass)}
 .amenu{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 .amenu-in{width:100%;max-width:520px;background:var(--bg);border-top:1px solid var(--line-strong);border-radius:18px 18px 0 0;padding:18px max(22px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:4px}
@@ -558,7 +577,7 @@ function seed(){
   people.c1={name:'Sr. Armando da tasca',note:'bigode à antiga, nunca o cortou',role:'convidado',nominatedBy:'m3',since:2026,dinners:0};
   people.c2={name:'Tio Zé Manel',note:'barba de capitão de navio',role:'convidado',nominatedBy:'m9',since:2026,dinners:0};
   const notes={n1:{year:2026,text:'O restaurante será anunciado até ao fim do mês. Reservem a data.',by:'m1',at:Date.now()-864e5*2}};
-  return seedAttendance({people,rsvp,present:{},notes,files:{},media:{},comments:{},
+  return seedAttendance({people,rsvp,present:{},notes,files:{},media:{},comments:{},reacts:{},
     edition:{year:2026,date:'2026-12-12',time:'20:00',place:'Restaurante a confirmar',city:'Caldas da Rainha',
       dress:'Cavalheiro clássico. Colete ou suspensórios, laço ou gravata.',deadline:'2026-11-28',phase:'convocatoria'},
     ballots:{bigode:ballot(),mascote:ballot(['c1','c2'])},
@@ -606,7 +625,7 @@ const Store={
   reset(){if(ONLINE)return;S=seed();Store.persist()}
 };
 function emptyState(){const b=()=>({cands:[],open:false,revealed:false,votes:{},round:1});
-  return {people:{},rsvp:{},present:{},notes:{},files:{},media:{},comments:{},history:[],ballots:{bigode:b(),mascote:b()},
+  return {people:{},rsvp:{},present:{},notes:{},files:{},media:{},comments:{},reacts:{},history:[],ballots:{bigode:b(),mascote:b()},
     edition:{year:new Date().getFullYear(),date:iso(new Date()),time:'20:00',place:'Restaurante a confirmar',city:'',dress:'',deadline:iso(new Date()),phase:'convocatoria'}}}
 
 /* ======================================================================
@@ -658,7 +677,7 @@ const Remote={db:null,auth:null,FV:null,queue:[],ready:false,screen:'loading',ke
     db.doc('app/state').onSnapshot(snap=>{
       if(!snap.exists)return;
       const d=snap.data();this._core=d;
-      S=Object.assign(emptyState(),d,{media:S.media||{},files:S.files||{},comments:S.comments||{}});
+      S=Object.assign(emptyState(),d,{media:S.media||{},files:S.files||{},comments:S.comments||{},reacts:S.reacts||{}});
       Object.entries(this._photos).forEach(([id,ph])=>{if(S.people[id])S.people[id].photo=ph});
       if(!S.people[ME]){this.screen='badlink';this.ready=false;render();return}
       const first=!this.ready;this.ready=true;if(first)Push.refresh(true);
@@ -668,6 +687,7 @@ const Remote={db:null,auth:null,FV:null,queue:[],ready:false,screen:'loading',ke
     db.collection('media').onSnapshot(q=>{const m={};q.forEach(d=>m[d.id]=d.data());S.media=m;Remote.render()},e=>console.error(e));
     db.collection('files').onSnapshot(q=>{const m={};q.forEach(d=>m[d.id]=d.data());S.files=m;Remote.render()},e=>console.error(e));
     db.collection('comments').onSnapshot(q=>{const m={};q.forEach(d=>m[d.id]=d.data());S.comments=m;Remote.render()},e=>console.error(e));
+    db.collection('reacts').onSnapshot(q=>{const m={};q.forEach(d=>m[d.id]=d.data());S.reacts=m;Remote.render()},e=>console.error(e));
     db.collection('photos').onSnapshot(q=>{const m={};q.forEach(d=>m[d.id]=d.data().data);this._photos=m;
       Object.keys(S.people||{}).forEach(id=>{if(m[id])S.people[id].photo=m[id];else delete S.people[id].photo});Remote.render()},e=>console.error(e));
   },
@@ -686,7 +706,7 @@ const Remote={db:null,auth:null,FV:null,queue:[],ready:false,screen:'loading',ke
     const db=this.db,FV=this.FV,batch=db.batch(),state={};let ok=true,ops=0;
     for(const p of keep){
       const ks=p.split('.'),v=getPath(p);
-      if((ks[0]==='media'||ks[0]==='files'||ks[0]==='comments')&&ks.length>=2){
+      if((ks[0]==='media'||ks[0]==='files'||ks[0]==='comments'||ks[0]==='reacts')&&ks.length>=2){
         const ref=db.collection(ks[0]).doc(ks[1]);
         if(ks.length===2){if(v===undefined)batch.delete(ref);else{if(JSON.stringify(v).length>950000){ok=false;applyLocal(p,undefined);continue}batch.set(ref,v)}}
         else batch.update(ref,{[ks.slice(2).join('.')]:v===undefined?FV.delete():v});
@@ -718,7 +738,7 @@ const Remote={db:null,auth:null,FV:null,queue:[],ready:false,screen:'loading',ke
     if(dl<soon){const d2=D(date);dl.setTime(Math.max(Math.min(soon.getTime(),d2.getTime()),Date.now()))}
     const st=emptyState();st.people=people;
     st.edition=Object.assign(st.edition,{year:y,date,deadline:iso(dl),dress:'Cavalheiro clássico. Colete ou suspensórios, laço ou gravata. Bigode natural.'});
-    delete st.media;delete st.files;delete st.comments;
+    delete st.media;delete st.files;delete st.comments;delete st.reacts;
     const b=this.db.batch();
     b.set(this.db.doc('app/state'),st);
     Object.keys(people).forEach(id=>{const t=this.newToken();keys[id]=t;b.set(this.db.doc('keys/'+t),{member:id})});
@@ -748,7 +768,7 @@ const Remote={db:null,auth:null,FV:null,queue:[],ready:false,screen:'loading',ke
 Store.load();
 // Upgrade data saved by earlier test versions (test mode only)
 if(!ONLINE)(function migrate(){
-  S.notes=S.notes||{};S.files=S.files||{};S.media=S.media||{};S.comments=S.comments||{};
+  S.notes=S.notes||{};S.files=S.files||{};S.media=S.media||{};S.comments=S.comments||{};S.reacts=S.reacts||{};
   if(S.history.some(h=>!h.manual&&!Array.isArray(h.attended)))seedAttendance(S);
   if(!Object.values(S.people).some(p=>p.admin)){const c=S.people.m1||Object.values(S.people).find(p=>p.committee);if(c){c.admin=true;c.committee=true}}
   Store.persist();
@@ -936,6 +956,24 @@ function unreadNotices(){return me()?edNotices().filter(isUnread).length:0}
 function noticeByKey(key){return edNotices().find(x=>x.key===key)||null}
 function commentsFor(key){return Object.entries(S.comments||{}).filter(([,c])=>c.target===key).sort((a,b)=>a[1].at-b[1].at)}
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
+// "Visto": a reaction each member leaves on a notice, so the Committee knows who has seen it
+const reactId=(key,id)=>key+'__'+id;
+const seenBy=key=>Object.values(S.reacts||{}).filter(r=>r.target===key&&S.people[r.by]).sort((a,b)=>a.at-b.at).map(r=>r.by);
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function seenHTML(key){
+  const m=me(),x=noticeByKey(key);if(!m||!x)return '';
+  const ids=seenBy(key),mine=ids.includes(m.id),names=ids.map(id=>esc(S.people[id].name.split(' ')[0]));
+  const who=!ids.length?'Ainda ninguém marcou como visto.':names.length<=3?'Visto por '+names.join(', ').replace(/, ([^,]*)$/,' e $1'):`Visto por ${names.slice(0,2).join(', ')} e mais ${names.length-2}`;
+  const missing=invited().filter(p=>p.id!==x.by&&!ids.includes(p.id));
+  return `<div class="seen-row">
+      <button class="seen-btn${mine?' on':''}" data-a="seen" data-id="${key}" aria-pressed="${mine}">${CHECK}<span>${mine?'Visto':'Marcar como visto'}</span></button>
+      ${ids.length?`<span class="seen-av" aria-hidden="true">${ids.slice(0,4).map(id=>avatar(P(id))).join('')}</span>`:''}
+    </div>
+    <p class="note">${who}</p>
+    ${m.committee?`<details class="grp seen-det" data-key="seen"><summary>Quem viu · ${ids.length} de ${ids.length+missing.length}</summary>
+      <div class="seen-cols"><div><span class="sub-label">Viram</span>${ids.length?ids.map(id=>`<div class="seen-p">${avatar(P(id))}<span>${esc(S.people[id].name)}</span></div>`).join(''):'<p class="note">Ninguém ainda.</p>'}</div>
+      <div><span class="sub-label">Ainda não</span>${missing.length?missing.map(p=>`<div class="seen-p">${avatar(p)}<span>${esc(p.name)}</span></div>`).join(''):'<p class="note">Todos viram.</p>'}</div></div></details>`:''}`;
+}
 function noticeCard(x){
   const un=isUnread(x),cc=commentsFor(x.key).length,f=x.f;
   const ext=f?esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase()):'';
@@ -944,7 +982,7 @@ function noticeCard(x){
     ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&isImg(f)?`<img class="av-img" src="${f.data}" alt="${esc(f.name)}" loading="lazy">`:''}
     ${f&&!isImg(f)?`<span class="av-file"><span class="ext">${ext}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${isPdf(f)?' · toque para ler':''}</small></span></span>`:''}
-    <span class="av-foot"><span>${S.people[x.by]?esc(S.people[x.by].name):'Comissão'}</span><span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>
+    <span class="av-foot"><span>${S.people[x.by]?esc(S.people[x.by].name):'Comissão'}</span><span class="av-meta">${(n=>n?`<span class="av-seen${seenBy(x.key).includes(ME)?' on':''}">${CHECK}${n}</span>`:'')(seenBy(x.key).length)}<span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span></span>
   </button>`;
 }
 function noticesHTML(){
@@ -976,6 +1014,7 @@ function openNotice(key){
     ${f&&!x.text?`<b style="font-weight:600;overflow-wrap:anywhere">${esc(f.name)}</b>`:''}
     ${x.text?`<p class="av-body">${esc(x.text)}</p>`:''}
     ${body}
+    <section class="seen" id="seen-box">${seenHTML(key)}</section>
     <section class="sec cm-sec"><div class="sec-row"><span class="h-serif">Comentários</span></div>
       <div id="cm-list" class="cm-list">${commentsHTML(key)}</div>
       <label class="f" for="cm-text">O seu comentário<textarea id="cm-text" maxlength="500" rows="2" placeholder="Escreva aqui…"></textarea></label>
@@ -990,6 +1029,7 @@ function refreshNotice(){
   if(!UI.noticeOpen)return;const l=$('#cm-list');
   if(!l||!noticeByKey(UI.noticeOpen)){if(!l)UI.noticeOpen=null;return}
   const html=commentsHTML(UI.noticeOpen);if(l.innerHTML!==html){l.innerHTML=html}
+  const sb=$('#seen-box');if(sb){const o=openDetails(sb),h=seenHTML(UI.noticeOpen);if(sb.dataset.h!==h){sb.innerHTML=h;sb.dataset.h=h;restoreDetails(sb,o)}}
 }
 // PDFs are drawn page by page with pdf.js (loaded only when needed), so they read the same on every phone
 const dataBytes=u=>{const b=atob(u.split(',')[1]||'');const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
@@ -1933,6 +1973,7 @@ document.addEventListener('click',ev=>{
     case 'addnote':{const t=$('#note-text').value.trim();if(!t){toast('Escreva o aviso');return}const nid='n'+Date.now().toString(36);Store.one('notes.'+nid,{year:S.edition.year,text:t,by:m.id,at:Date.now()});notify('notice',{id:nid});toast('Aviso publicado');return}
     case 'rmnote':case 'rmfile':{const t=(a==='rmnote'?'note:':'file:')+id;
       commentsFor(t).forEach(([cid])=>Store.set('comments.'+cid,undefined));
+      Object.keys(S.reacts||{}).filter(r=>S.reacts[r].target===t).forEach(r=>Store.set('reacts.'+r,undefined));
       Store.one((a==='rmnote'?'notes.':'files.')+id,undefined);toast(a==='rmnote'?'Aviso apagado':'Ficheiro apagado');return}
     case 'opennotice':openNotice(id);return;
     case 'openpdf':{const f=S.files[id];if(!f)return;try{const u=URL.createObjectURL(new Blob([dataBytes(f.data)],{type:'application/pdf'}));
@@ -1943,6 +1984,9 @@ document.addEventListener('click',ev=>{
       Store.one('comments.'+cid,{target:id,by:m.id,text:t.slice(0,500),at:Date.now()});ta.value='';refreshNotice();
       const l=$('#cm-list');if(l)l.lastElementChild&&l.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
       Promise.resolve(Remote.lastCommit).then(()=>notify('comment',{id:cid}));return}
+    case 'seen':{if(!noticeByKey(id))return;const rid=reactId(id,m.id);
+      if(S.reacts[rid])Store.one('reacts.'+rid,undefined);else{Store.one('reacts.'+rid,{target:id,by:m.id,at:Date.now()});toast('Marcado como visto')}
+      refreshNotice();return}
     case 'rmcomment':Store.one('comments.'+id,undefined);refreshNotice();toast('Comentário apagado');return;
     case 'closesheet':if(ev.target===el||el.tagName==='BUTTON'){UI.noticeOpen=null;UI.proxy=null;UI.personOpen=null;UI.confirm=null;closeLayer()}return;
     case 'closeprofile':if(ev.target===el||el.tagName==='BUTTON')closeProfile();return;
