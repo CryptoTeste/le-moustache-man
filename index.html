@@ -275,6 +275,7 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .miss-p .ini,.miss-p .av{width:24px;height:24px;font-size:11px}
 .win-card{margin-bottom:4px}
 .compose{display:flex;flex-direction:column;gap:12px}
+.nb{display:flex;flex-direction:column;gap:18px}
 .att{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .att img{width:100%;max-height:260px;object-fit:cover;border:1px solid var(--line)}
 /* a thin rule above every section title, so each tab reads as clear sections */
@@ -944,7 +945,7 @@ function vJantar(){
 const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 const fmtAgo=t=>dm(new Date(t));
 function edNotes(){return Object.entries(S.notes||{}).filter(([,n])=>n.year===S.edition.year).sort((a,b)=>b[1].at-a[1].at)}
-function edFiles(){return Object.entries(S.files||{}).filter(([,f])=>f.year===S.edition.year&&f.kind!=='group').sort((a,b)=>b[1].at-a[1].at)}
+function edFiles(){return Object.entries(S.files||{}).filter(([,f])=>f.year===S.edition.year&&f.kind!=='group'&&f.kind!=='att').sort((a,b)=>b[1].at-a[1].at)}
 function groupPhoto(y){const e=Object.entries(S.files||{}).find(([,f])=>f.kind==='group'&&f.year===y);return e?Object.assign({id:e[0]},e[1]):null}
 // Draft of a new notice, kept on this phone while it is being written
 const draftKey=()=>'lmm-draft-note-'+ME;
@@ -977,8 +978,8 @@ function markRead(key){const o=readSet();if(o[key])return;o[key]=Date.now();try{
 const isPdf=f=>f&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''));
 const isImg=f=>f&&(f.type||'').startsWith('image/');
 function edNotices(){
-  return edNotes().map(([id,n])=>({key:'note:'+id,id,kind:'note',at:n.at,by:n.by,text:n.text}))
-    .concat(edFiles().map(([id,f])=>({key:'file:'+id,id,kind:'file',at:f.at,by:f.by,f,text:f.caption||''})))
+  return edNotes().map(([id,n])=>{const f=n.att&&S.files[n.att]?S.files[n.att]:null;return {key:'note:'+id,id,kind:'note',at:n.at,by:n.by,text:n.text||'',f,fid:f?n.att:null,edited:n.editedAt}})
+    .concat(edFiles().map(([id,f])=>({key:'file:'+id,id,kind:'file',at:f.at,by:f.by,f,fid:id,text:f.caption||'',edited:f.editedAt})))
     .sort((a,b)=>b.at-a.at);
 }
 const isUnread=x=>x.by!==ME&&!readSet()[x.key];
@@ -1029,7 +1030,7 @@ function noticeCard(x){
     ${f&&isImg(f)?`<img class="av-img" src="${f.data}" alt="${esc(f.name)}" loading="lazy">`:''}
     ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&!isImg(f)?`<span class="av-file"><span class="ext">${ext}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${isPdf(f)?' · toque para ler':''}</small></span></span>`:''}
-    <span class="av-by"><span class="av-who">${S.people[x.by]?esc(S.people[x.by].name):'Comissão'} · ${fmtAgo(x.at)}</span>${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por ${seenBy(x.key).length}" aria-label="Visto por ${seenBy(x.key).length}">${CHECK}${seenBy(x.key).length}</span>`:''}</span>
+    <span class="av-by"><span class="av-who">${S.people[x.by]?esc(S.people[x.by].name):'Comissão'} · ${fmtAgo(x.at)}${x.edited?' · editado':''}</span>${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por ${seenBy(x.key).length}" aria-label="Visto por ${seenBy(x.key).length}">${CHECK}${seenBy(x.key).length}</span>`:''}</span>
     <span class="av-foot"><button class="av-like${liked?' on':''}" data-a="likenotice" data-id="${x.key}" aria-pressed="${liked}" aria-label="${liked?'Retirar o bigodaço':'Dar um bigodaço'}${lk.length?' ('+lk.length+')':''}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}${lk.length?`<span>${lk.length}</span>`:''}</button><span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>
   </article>`;
 }
@@ -1044,25 +1045,49 @@ function noticesHTML(){
 function commentsHTML(key){
   const m=me(),cs=commentsFor(key);
   return cs.length?cs.map(([cid,c])=>{const p=S.people[c.by]?P(c.by):{id:'',name:'Membro',role:'membro'};
-    return `<div class="cm">${avatar(p)}<div class="cm-b"><div class="cm-h"><b>${esc(p.name)}</b><small>${fmtPostTime(c.at)}</small>${m&&(c.by===m.id||m.committee)?`<button class="txt-btn" data-a="rmcomment" data-id="${cid}">Apagar</button>`:''}</div><p>${esc(c.text)}</p></div></div>`}).join('')
+    if(UI.editComment===cid)return `<div class="cm">${avatar(p)}<div class="cm-b"><div class="cm-h"><b>${esc(p.name)}</b></div>
+      <label class="f" for="cm-edit" aria-label="Editar comentário"><textarea id="cm-edit" maxlength="500" rows="2">${esc(c.text)}</textarea></label>
+      <div class="btn-row"><button class="btn sm brass" data-a="savecomment" data-id="${cid}">Guardar</button><button class="txt-btn" data-a="canceledit">Cancelar</button></div></div></div>`;
+    return `<div class="cm">${avatar(p)}<div class="cm-b"><div class="cm-h"><b>${esc(p.name)}</b><small>${fmtPostTime(c.at)}${c.editedAt?' · editado':''}</small>${m&&c.by===m.id?`<button class="txt-btn" data-a="editcomment" data-id="${cid}">Editar</button>`:''}${m&&(c.by===m.id||m.committee)?`<button class="txt-btn" data-a="rmcomment" data-id="${cid}">Apagar</button>`:''}</div><p>${esc(c.text)}</p></div></div>`}).join('')
     :'<p class="note">Ainda sem comentários. Seja o primeiro.</p>';
+}
+const canEditNotice=x=>{const m=me();return !!m&&!!x&&(x.by===m.id||m.committee)};
+function noticeBodyHTML(x){
+  const f=x.f;let body='';
+  if(f&&isImg(f))body=`<img src="${f.data}" alt="${esc(f.name)}" class="av-full">`;
+  else if(f&&isPdf(f))body=`<div class="pdf-pages" id="pdf-view"><p class="note">A abrir o PDF…</p></div>
+    <div class="btn-row"><button class="btn sm" data-a="openpdf" data-id="${x.fid}">Abrir em ecrã inteiro</button><a class="btn sm" href="${f.data}" download="${esc(f.name)}">Descarregar</a></div>`;
+  else if(f)body=`<div class="av-file"><span class="ext">${esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></span></div>
+    <a class="btn sm" href="${f.data}" download="${esc(f.name)}" style="align-self:flex-start">Descarregar</a>`;
+  return `${f&&!x.text&&!isImg(f)?`<b style="font-weight:600;overflow-wrap:anywhere">${esc(f.name)}</b>`:''}
+    ${f&&isImg(f)?body:''}
+    ${x.text?`<p class="av-body">${esc(x.text)}</p>`:''}
+    ${f&&isImg(f)?'':body}`;
+}
+// Edit a notice: the author (or the Committee) changes the text and adds, swaps or removes the image or PDF
+function noticeEditHTML(x){
+  const e=UI.editNotice||{},att=e.file===undefined?x.f:e.file,txt=e.text!=null?e.text:x.text;
+  return `<div class="compose"><span class="sub-label">Editar aviso</span>
+    ${att?`<div class="att">${(att.type||'').startsWith('image/')?`<img src="${att.data}" alt="">`:`<span class="av-file"><span class="ext">${esc((att.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span><span class="av-fn"><b>${esc(att.name)}</b><small>${fmtSize(att.size)}</small></span></span>`}
+      <div class="btn-row"><label class="btn sm" for="edit-file-in" style="display:inline-flex;align-items:center;cursor:pointer">Trocar</label>${x.kind==='note'?'<button class="txt-btn" data-a="editrmfile">Remover anexo</button>':''}</div></div>`
+      :`<label class="btn sm" for="edit-file-in" style="display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start">Anexar imagem ou PDF</label>`}
+    <input type="file" id="edit-file-in" accept="image/*,application/pdf,.doc,.docx" hidden>
+    <label class="f" for="edit-text" aria-label="Texto do aviso"><textarea id="edit-text" placeholder="${att?'Descrição (opcional)':'Texto do aviso'}">${esc(txt)}</textarea></label>
+    <div class="btn-row"><button class="btn sm brass" data-a="savenotice">Guardar alterações</button><button class="txt-btn" data-a="canceledit">Cancelar</button></div></div>`;
+}
+function renderNoticeBody(){
+  const nb=$('#nb'),x=UI.noticeOpen&&noticeByKey(UI.noticeOpen);if(!nb||!x)return;
+  nb.innerHTML=UI.editNotice&&UI.editNotice.key===x.key?noticeEditHTML(x):noticeBodyHTML(x);
+  const eb=$('#edit-nb');if(eb)eb.hidden=!!UI.editNotice||!canEditNotice(x);
+  if(!UI.editNotice&&x.f&&isPdf(x.f))renderPdf(x.f.data,$('#pdf-view'));
 }
 function openNotice(key){
   const x=noticeByKey(key);if(!x)return;
-  markRead(key);markNoticeSeen(key);UI.noticeOpen=key;
-  const f=x.f,by=S.people[x.by]?esc(S.people[x.by].name):'Comissão';
-  let body='';
-  if(f&&isImg(f))body=`<img src="${f.data}" alt="${esc(f.name)}" class="av-full">`;
-  else if(f&&isPdf(f))body=`<div class="pdf-pages" id="pdf-view"><p class="note">A abrir o PDF…</p></div>
-    <div class="btn-row"><button class="btn sm" data-a="openpdf" data-id="${x.id}">Abrir em ecrã inteiro</button><a class="btn sm" href="${f.data}" download="${esc(f.name)}">Descarregar</a></div>`;
-  else if(f)body=`<div class="av-file"><span class="ext">${esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}</small></span></div>
-    <a class="btn sm" href="${f.data}" download="${esc(f.name)}" style="align-self:flex-start">Descarregar</a>`;
+  markRead(key);markNoticeSeen(key);UI.noticeOpen=key;UI.editNotice=null;UI.editComment=null;
+  const by=S.people[x.by]?esc(S.people[x.by].name):'Comissão';
   $('#layer').innerHTML=`<div class="scrim" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="Aviso da Comissão">
-    <div class="sheet-bar"><div><span class="eyebrow">Aviso da Comissão</span><div class="note" style="margin-top:2px">${by} · ${fmtPostTime(x.at)}</div></div><button class="x-btn" data-a="closesheet" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    ${f&&!x.text?`<b style="font-weight:600;overflow-wrap:anywhere">${esc(f.name)}</b>`:''}
-    ${f&&isImg(f)?body:''}
-    ${x.text?`<p class="av-body">${esc(x.text)}</p>`:''}
-    ${f&&isImg(f)?'':body}
+    <div class="sheet-bar"><div><span class="eyebrow">Aviso da Comissão</span><div class="note" style="margin-top:2px">${by} · ${fmtPostTime(x.at)}${x.edited?' · editado':''} <button class="txt-btn inline" id="edit-nb" data-a="editnotice" data-id="${key}"${canEditNotice(x)?'':' hidden'}>Editar</button></div></div><button class="x-btn" data-a="closesheet" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="nb" class="nb"></div>
     <section class="seen" id="seen-box">${seenHTML(key)}</section>
     <section class="sec cm-sec"><div class="sec-row"><span class="h-serif">Comentários</span></div>
       <div id="cm-list" class="cm-list">${commentsHTML(key)}</div>
@@ -1071,13 +1096,13 @@ function openNotice(key){
     </section>
   </div></div>`;
   attachDrag($('#layer .sheet'),()=>closeLayer());
-  if(f&&isPdf(f))renderPdf(f.data,$('#pdf-view'));
+  renderNoticeBody();
   render();
 }
 function refreshNotice(){
   if(!UI.noticeOpen)return;const l=$('#cm-list');
   if(!l||!noticeByKey(UI.noticeOpen)){if(!l)UI.noticeOpen=null;return}
-  const html=commentsHTML(UI.noticeOpen);if(l.innerHTML!==html){l.innerHTML=html}
+  const html=commentsHTML(UI.noticeOpen);if(l.innerHTML!==html&&!(UI.editComment&&document.activeElement&&document.activeElement.id==='cm-edit')){l.innerHTML=html}
   const sb=$('#seen-box');if(sb){const o=openDetails(sb),h=seenHTML(UI.noticeOpen);if(sb.dataset.h!==h){sb.innerHTML=h;sb.dataset.h=h;restoreDetails(sb,o)}}
 }
 // PDFs are drawn page by page with pdf.js (loaded only when needed), so they read the same on every phone
@@ -1976,6 +2001,11 @@ document.addEventListener('change',async ev=>{
   if(ev.target.id==='hf-photo'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
     try{UI.histPhoto=await shrinkImage(f);$('#hf-preview').innerHTML=`<img class="group-photo" src="${UI.histPhoto}" alt="">`}catch(e){toast('Não foi possível ler a imagem')}return}
   if(ev.target.id==='media-in'){const fs=[...(ev.target.files||[])];ev.target.value='';if(fs.length)addMedia(fs);return}
+  if(ev.target.id==='edit-file-in'){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f||!UI.editNotice)return;
+    const keepT=($('#edit-text')||{}).value;const put=data=>{UI.editNotice.file={name:f.name,type:f.type||'application/octet-stream',size:Math.round(data.length*0.75),data};UI.editNotice.text=keepT;renderNoticeBody()};
+    if((f.type||'').startsWith('image/')&&!/gif|svg/.test(f.type)){shrinkImage(f).then(put).catch(()=>toast('Não foi possível ler a imagem'));return}
+    if(f.size>(ONLINE?0.65:1.5)*1048576){toast('Ficheiro grande demais');return}
+    const r=new FileReader();r.onload=()=>put(r.result);r.readAsDataURL(f);return}
   if(ev.target.id!=='file-in')return;
   const m=me(),f=ev.target.files&&ev.target.files[0];ev.target.value='';
   if(!f)return;
@@ -2029,6 +2059,7 @@ document.addEventListener('click',ev=>{
     case 'rmnote':case 'rmfile':{const t=(a==='rmnote'?'note:':'file:')+id;
       commentsFor(t).forEach(([cid])=>Store.set('comments.'+cid,undefined));
       Object.keys(S.reacts||{}).filter(r=>S.reacts[r].target===t).forEach(r=>Store.set('reacts.'+r,undefined));
+      if(a==='rmnote'&&S.notes[id]&&S.notes[id].att)Store.set('files.'+S.notes[id].att,undefined);
       Store.one((a==='rmnote'?'notes.':'files.')+id,undefined);toast(a==='rmnote'?'Aviso apagado':'Ficheiro apagado');return}
     case 'opennotice':openNotice(id);return;
     case 'openpdf':{const f=S.files[id];if(!f)return;try{const u=URL.createObjectURL(new Blob([dataBytes(f.data)],{type:'application/pdf'}));
@@ -2039,6 +2070,30 @@ document.addEventListener('click',ev=>{
       Store.one('comments.'+cid,{target:id,by:m.id,text:t.slice(0,500),at:Date.now()});ta.value='';refreshNotice();
       const l=$('#cm-list');if(l)l.lastElementChild&&l.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
       Promise.resolve(Remote.lastCommit).then(()=>notify('comment',{id:cid}));return}
+    case 'editnotice':{const x=noticeByKey(id);if(!canEditNotice(x))return;UI.editNotice={key:id};renderNoticeBody();const t=$('#edit-text');if(t)t.focus();return}
+    case 'editrmfile':if(UI.editNotice){UI.editNotice.text=($('#edit-text')||{}).value;UI.editNotice.file=null;renderNoticeBody()}return;
+    case 'canceledit':UI.editNotice=null;UI.editComment=null;renderNoticeBody();refreshNotice();return;
+    case 'savenotice':{const x=noticeByKey(UI.noticeOpen),e=UI.editNotice;if(!x||!e||!canEditNotice(x))return;
+      const t=($('#edit-text')||{value:''}).value.trim(),file=e.file===undefined?x.f:e.file,now=Date.now();
+      if(!t&&!file){toast('O aviso não pode ficar vazio');return}
+      const ch={};
+      if(x.kind==='note'){
+        ch[`notes.${x.id}.text`]=t;ch[`notes.${x.id}.editedAt`]=now;
+        if(e.file!==undefined){
+          if(x.fid)ch['files.'+x.fid]=undefined;
+          if(e.file){const fid='a'+now.toString(36);ch['files.'+fid]={kind:'att',note:x.id,year:S.edition.year,name:e.file.name,type:e.file.type,size:e.file.size,data:e.file.data,by:x.by,at:now};ch[`notes.${x.id}.att`]=fid}
+          else ch[`notes.${x.id}.att`]=undefined;
+        }
+      }else{
+        ch[`files.${x.id}.caption`]=t||undefined;ch[`files.${x.id}.editedAt`]=now;
+        if(e.file){Object.assign(ch,{[`files.${x.id}.name`]:e.file.name,[`files.${x.id}.type`]:e.file.type,[`files.${x.id}.size`]:e.file.size,[`files.${x.id}.data`]:e.file.data})}
+      }
+      Object.entries(ch).forEach(([p,v])=>Store.set(p,v));
+      if(!Store.persist()){toast(ONLINE?'Anexo grande demais':'Sem espaço no modo de teste');return}
+      UI.editNotice=null;render();renderNoticeBody();toast('Aviso atualizado');return}
+    case 'editcomment':{const c=S.comments[id];if(!c||c.by!==m.id)return;UI.editComment=id;refreshNotice();const t=$('#cm-edit');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+    case 'savecomment':{const c=S.comments[id],t=($('#cm-edit')||{value:''}).value.trim();if(!c||c.by!==m.id)return;if(!t){toast('O comentário não pode ficar vazio');return}
+      UI.editComment=null;Store.setMany({[`comments.${id}.text`]:t.slice(0,500),[`comments.${id}.editedAt`]:Date.now()});refreshNotice();toast('Comentário atualizado');return}
     case 'sharenotice':shareNotice(id);return;
     case 'likenotice':{if(!noticeByKey(id))return;const rid=reactId(id,'like',m.id);if(!S.reacts[rid]){markRead(id);markNoticeSeen(id)}
       Store.one('reacts.'+rid,S.reacts[rid]?undefined:{target:id,kind:'like',by:m.id,at:Date.now()});refreshNotice();return}

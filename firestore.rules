@@ -84,6 +84,11 @@ service cloud.firestore {
         && request.resource.data.target is string
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+      // the author may edit the text of their own comment
+      allow update: if isMember() && resource.data.by == meId()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
       allow delete: if isCommittee() || (isMember() && resource.data.by == meId());
     }
     // Reactions on the Committee's notices: 'seen' (recorded when a member opens the notice) and 'like'.
