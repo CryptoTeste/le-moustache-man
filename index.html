@@ -984,10 +984,10 @@ const plural=(n,a,b)=>n+' '+(n===1?a:b);
 // Only the Committee sees who has seen each notice.
 const reactId=(key,kind,id)=>key+'__'+kind+'__'+id;
 const reactsOf=(key,kind)=>Object.values(S.reacts||{}).filter(r=>r.target===key&&(r.kind||'seen')===kind&&S.people[r.by]).sort((a,b)=>a.at-b.at).map(r=>r.by);
-const seenBy=key=>reactsOf(key,'seen');
+const seenBy=key=>{const ids=reactsOf(key,'seen'),x=noticeByKey(key);return x&&S.people[x.by]&&!ids.includes(x.by)?[x.by].concat(ids):ids};
 const likedBy=key=>reactsOf(key,'like');
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function markNoticeSeen(key){const m=me(),x=noticeByKey(key);if(!m||!x||x.by===m.id)return;const rid=reactId(key,'seen',m.id);if(!S.reacts[rid])Store.set('reacts.'+rid,{target:key,kind:'seen',by:m.id,at:Date.now()}),Store.persist()}
+function markNoticeSeen(key){const m=me(),x=noticeByKey(key);if(!m||!x)return;const rid=reactId(key,'seen',m.id);if(!S.reacts[rid])Store.set('reacts.'+rid,{target:key,kind:'seen',by:m.id,at:Date.now()}),Store.persist()}
 // Share a notice to WhatsApp (or any app): the phone's share sheet, with the image or PDF when there is one.
 // The link is the app's plain address, never the member's personal link.
 async function shareNotice(key){
@@ -1008,9 +1008,9 @@ function seenHTML(key){
   const likeTxt=!likes.length?'Bigodaço':likes.length===1?`${esc(names[0])} deu um bigodaço`:`${likes.length} bigodaços`;
   let html=`<footer class="seen-foot"><button class="like ${liked?'on':''}" data-a="likenotice" data-id="${key}" aria-pressed="${liked}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}<span>${likeTxt}</span></button>
     <button class="share-btn" data-a="sharenotice" data-id="${key}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Partilhar</button></footer>`;
-  if(m.committee){const ids=seenBy(key),missing=invited().filter(p=>p.id!==x.by&&!ids.includes(p.id));
+  if(m.committee){const ids=seenBy(key),missing=invited().filter(p=>!ids.includes(p.id));
     html+=`<details class="grp seen-det" data-key="seen"><summary>Visto por ${ids.length} de ${ids.length+missing.length}</summary>
-      <p class="note" style="padding-bottom:10px">Só a Comissão vê esta lista. Conta como visto quando a pessoa abre o aviso. ${x.by===m.id?'Como foi você que o publicou, não entra na contagem.':`Quem o publicou (${S.people[x.by]?esc(S.people[x.by].name):'Comissão'}) não entra na contagem.`}</p>
+      <p class="note" style="padding-bottom:10px">Só a Comissão vê esta lista. Conta como visto quando a pessoa abre o aviso.</p>
       <div class="seen-cols"><div><span class="sub-label">Viram</span>${ids.length?ids.map(id=>`<div class="seen-p">${avatar(P(id))}<span>${esc(S.people[id].name)}</span></div>`).join(''):'<p class="note">Ninguém ainda.</p>'}</div>
       <div><span class="sub-label">Ainda não</span>${missing.length?missing.map(p=>`<div class="seen-p">${avatar(p)}<span>${esc(p.name)}</span></div>`).join(''):'<p class="note">Todos viram.</p>'}</div></div></details>`}
   return html;
