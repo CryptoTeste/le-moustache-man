@@ -803,7 +803,11 @@ const P=id=>S.people[id]?Object.assign({id},S.people[id]):null;
 const all=()=>Object.keys(S.people).map(P);
 const me=()=>P(ME);
 const ini=n=>n.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-const holderId=()=>{const h=S.history[S.history.length-1];return h?h.bigode:null};
+// The Livro de honra only holds closed editions: an entry for the current, still-open year is waiting for the dinner
+const openYearEntry=h=>h.year>=S.edition.year&&!h.closedAt;
+const bookHistory=()=>S.history.filter(h=>!openYearEntry(h)).sort((a,c)=>a.year-c.year);
+// The champion is the most recent Best Moustache in the book
+const holderId=()=>{const h=bookHistory().filter(x=>x.bigode&&S.people[x.bigode]).pop();return h?h.bigode:null};
 const tier=p=>p.id===holderId()?'vencedor':(p.role==='mascote'?'mascote':'membro');
 const tierName={membro:'Membro da Irmandade',mascote:'Mascote do Bigode',vencedor:'Laço-Testemunho'};
 const avatar=p=>p.photo?`<span class="ini ${tier(p)}"><img src="${p.photo}" alt=""></span>`:`<span class="ini ${tier(p)}">${esc(ini(p.name))}</span>`;
@@ -1367,7 +1371,7 @@ function missingHTML(k){
 
 /* ---------- Galeria ---------- */
 function vGaleria(){
-  const byYear=S.history.slice().sort((a,c)=>a.year-c.year);
+  const byYear=bookHistory();
   const cur=byYear[byYear.length-1];
   const cp=cur&&P(cur.bigode);
   const hs=byYear.slice().reverse(),feat=hs[0],older=hs.slice(1);
@@ -2166,7 +2170,7 @@ document.addEventListener('click',ev=>{
     case 'addmascot':{const n=$('#new-mascot').value.trim(),y=Number($('#new-mascot-year').value);if(!n){toast('Escreva o nome');return}if(!y||y<1950||y>S.edition.year){toast('Ano inválido');return}
       const nid='g'+Date.now().toString(36),ch={['people.'+nid]:{name:n,role:'mascote',since:y,dinners:0,mascotYear:y}};
       const hs=S.history.slice(),h=hs.find(x=>x.year===y);
-      if(h){if(!h.mascote){ch.history=hs.map(x=>x.year===y?Object.assign({},x,{mascote:nid}):x)}}else ch.history=hs.concat({year:y,mascote:nid,manual:true}).sort((a,b)=>a.year-b.year);
+      if(y>=S.edition.year){}else if(h){if(!h.mascote){ch.history=hs.map(x=>x.year===y?Object.assign({},x,{mascote:nid}):x)}}else ch.history=hs.concat({year:y,mascote:nid,manual:true}).sort((a,b)=>a.year-b.year);
       Store.setMany(ch);if(ONLINE)Remote.addKey(nid).catch(()=>{});toast(n+' é mascote');return}
     case 'histform':histForm(v?Number(v):null);return;
     case 'savehistform':saveHistForm(el);return;
@@ -2185,14 +2189,15 @@ document.addEventListener('click',ev=>{
     case 'cancel':UI.confirm=null;UI.editing=null;ui();return;
     case 'resetok':UI.confirm=null;Store.reset();ui();toast('Dados de exemplo repostos');return;
     case 'closeok':{
-      const y=S.edition.year,bw=leaders(S.ballots.bigode)[0],mw=leaders(S.ballots.mascote)[0]||nightMascot()||undefined,ch={};
+      let y=S.edition.year,bw=leaders(S.ballots.bigode)[0],mw=leaders(S.ballots.mascote)[0]||nightMascot()||undefined,ch={};
       const mt=tally(S.ballots.mascote),bt=tally(S.ballots.bigode);
       const nm=ids=>Object.fromEntries(ids.filter(i=>S.people[i]).map(i=>[i,S.people[i].name]));
       const results={mascote:{counts:mt,names:nm(Object.keys(mt))},bigode:{counts:bt,names:nm(Object.keys(bt))}};
       ['mascote','bigode'].forEach(x=>{if(S.ballots[x].decided)results[x].decided=S.ballots[x].decided});
       const proposed=S.ballots.mascote.cands.filter(c=>S.people[c]).map(c=>{const q=S.people[c];return {name:q.name,note:q.note||'',by:q.nominatedBy||null,votes:mt[c]||0,won:c===mw}});
       const inv=invited();
-      ch.history=S.history.concat({year:y,date:S.edition.date,place:S.edition.place||'',city:S.edition.city||'',bigode:bw,mascote:mw,proposed,results,closedAt:Date.now(),closedBy:m.id,
+      const pre=S.history.find(h=>h.year===y)||{};if(!mw&&pre.mascote&&S.people[pre.mascote])mw=pre.mascote;
+      ch.history=S.history.filter(h=>h.year!==y).concat({year:y,date:S.edition.date,place:S.edition.place||'',city:S.edition.city||'',bigode:bw,mascote:mw,proposed,results,closedAt:Date.now(),closedBy:m.id,
         attended:presentIds(),absent:inv.filter(p=>status(p.id)==='nao'&&!S.present[p.id]).map(p=>p.id),
         silent:inv.filter(p=>(status(p.id)==='excluido'||status(p.id)==='pendente')&&!S.present[p.id]).map(p=>p.id)});
       S.ballots.mascote.cands.forEach(c=>{if(c!==mw&&S.people[c]&&S.people[c].role==='convidado')ch['people.'+c]=undefined});
