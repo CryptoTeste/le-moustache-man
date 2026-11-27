@@ -274,6 +274,9 @@ label.f{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:10px;le
 .miss-p:active{border-color:var(--brass)}
 .miss-p .ini,.miss-p .av{width:24px;height:24px;font-size:11px}
 .win-card{margin-bottom:4px}
+.compose{display:flex;flex-direction:column;gap:12px}
+.att{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.att img{width:100%;max-height:260px;object-fit:cover;border:1px solid var(--line)}
 /* a thin rule above every section title, so each tab reads as clear sections */
 .wrap>section.sec:has(>.sec-row:first-child>.h-serif),.wrap>section.sec:has(>.h-serif:first-child){border-top:1px solid var(--line);padding-top:26px}
 /* the next section's rule closes a list, so lists inside sections don't draw their own bottom line */
@@ -957,11 +960,14 @@ function boardHTML(manage){
     ${fs.length?`<div class="list">${fs.map(([id,f])=>`<div class="row">${f.type.startsWith('image/')?`<button data-a="viewfile" data-id="${id}" aria-label="Ver ${esc(f.name)}" style="padding:0;border:1px solid var(--line-strong);background:none;width:52px;height:52px;flex:none"><img src="${f.data}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></button>`:`<span class="ini" style="border-radius:2px;font:600 10px var(--f-sans);letter-spacing:.1em">${esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span>`}
       <div class="nm"><b>${esc(f.name)}</b>${f.caption?`<span style="font-size:14px;white-space:pre-line">${esc(f.caption)}</span>`:''}<small>${fmtSize(f.size)} · ${by(f.by)} · ${fmtAgo(f.at)}${commentsFor('file:'+id).length?' · '+plural(commentsFor('file:'+id).length,'comentário','comentários'):''}</small></div>
       <button class="txt-btn link" data-a="viewfile" data-id="${id}">Ver</button>${manage?`<button class="txt-btn" data-a="rmfile" data-id="${id}">Apagar</button>`:''}</div>`).join('')}</div>`:''}
-    ${manage?`<label class="f" for="note-text">Novo aviso<textarea id="note-text" placeholder="Ex.: O restaurante está confirmado. Menu em anexo.">${esc(noteDraft())}</textarea></label>
+    ${manage?`<div class="compose"><span class="sub-label">Novo aviso</span>
+      ${UI.pendingFile?`<div class="att">${UI.pendingFile.type.startsWith('image/')?`<img src="${UI.pendingFile.data}" alt="">`:`<span class="av-file"><span class="ext">${esc((UI.pendingFile.name.split('.').pop()||'DOC').slice(0,4).toUpperCase())}</span><span class="av-fn"><b>${esc(UI.pendingFile.name)}</b><small>${fmtSize(UI.pendingFile.size)}</small></span></span>`}
+        <button class="txt-btn" data-a="dropfile">Remover anexo</button></div>`:''}
+      <label class="f" for="note-text" aria-label="Texto do aviso"><textarea id="note-text" placeholder="${UI.pendingFile?'Escreva uma descrição (opcional)':'Ex.: O restaurante está confirmado.'}">${esc(noteDraft())}</textarea></label>
       <p class="note draft-st" id="draft-st"${noteDraft()?'':' hidden'}>Rascunho guardado neste telemóvel. <button class="txt-btn inline" data-a="dropdraft">Descartar</button></p>
       <div class="btn-row"><button class="btn sm brass" data-a="addnote">Publicar aviso</button>
-      <label class="btn sm" for="file-in" style="display:inline-flex;align-items:center;cursor:pointer">Anexar ficheiro</label><input type="file" id="file-in" accept="image/*,application/pdf,.doc,.docx" hidden></div>
-      <p class="note">Escreva o texto e depois anexe, se quiser, uma imagem ou PDF (até ${ONLINE?'650 KB':'1,5 MB'}): fica tudo no mesmo aviso. Aparece em destaque no separador Jantar, com contorno dourado até cada membro o abrir. O texto fica guardado como rascunho enquanto escreve.</p>`:''}
+      ${UI.pendingFile?'':`<label class="btn sm" for="file-in" style="display:inline-flex;align-items:center;cursor:pointer">Anexar imagem ou PDF</label>`}<input type="file" id="file-in" accept="image/*,application/pdf,.doc,.docx" hidden></div>
+      <p class="note">Texto e anexo saem juntos num só aviso, com a imagem em cima e o texto por baixo (PDF até ${ONLINE?'650 KB':'1,5 MB'}). Aparece em destaque no separador Jantar, com contorno dourado até cada membro o abrir.</p></div>`:''}
   </section>`;
 }
 /* ---------- Avisos for members: stand-out cards, "Novo" until opened, full view with comments ---------- */
@@ -1020,8 +1026,8 @@ function noticeCard(x){
   const ext=f?esc((f.name.split('.').pop()||'DOC').slice(0,4).toUpperCase()):'';
   const lk=likedBy(x.key),liked=lk.includes(ME);
   return `<article class="aviso${un?' unread':''}" data-a="opennotice" data-id="${x.key}" role="button" tabindex="0" aria-label="Abrir aviso${un?' (novo)':''}">
-    ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&isImg(f)?`<img class="av-img" src="${f.data}" alt="${esc(f.name)}" loading="lazy">`:''}
+    ${x.text?`<span class="av-text">${esc(x.text)}</span>`:''}
     ${f&&!isImg(f)?`<span class="av-file"><span class="ext">${ext}</span><span class="av-fn"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${isPdf(f)?' · toque para ler':''}</small></span></span>`:''}
     <span class="av-by"><span class="av-who">${S.people[x.by]?esc(S.people[x.by].name):'Comissão'} · ${fmtAgo(x.at)}</span>${me()&&me().committee&&seenBy(x.key).length?`<span class="av-seen" title="Visto por ${seenBy(x.key).length}" aria-label="Visto por ${seenBy(x.key).length}">${CHECK}${seenBy(x.key).length}</span>`:''}</span>
     <span class="av-foot"><button class="av-like${liked?' on':''}" data-a="likenotice" data-id="${x.key}" aria-pressed="${liked}" aria-label="${liked?'Retirar o bigodaço':'Dar um bigodaço'}${lk.length?' ('+lk.length+')':''}">${STACHE_LIKE.replace('FILL',liked?'currentColor':'none')}${lk.length?`<span>${lk.length}</span>`:''}</button><span class="av-cc">${cc?plural(cc,'comentário','comentários'):'Comentar'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>
@@ -1054,8 +1060,9 @@ function openNotice(key){
   $('#layer').innerHTML=`<div class="scrim" data-a="closesheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="Aviso da Comissão">
     <div class="sheet-bar"><div><span class="eyebrow">Aviso da Comissão</span><div class="note" style="margin-top:2px">${by} · ${fmtPostTime(x.at)}</div></div><button class="x-btn" data-a="closesheet" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     ${f&&!x.text?`<b style="font-weight:600;overflow-wrap:anywhere">${esc(f.name)}</b>`:''}
+    ${f&&isImg(f)?body:''}
     ${x.text?`<p class="av-body">${esc(x.text)}</p>`:''}
-    ${body}
+    ${f&&isImg(f)?'':body}
     <section class="seen" id="seen-box">${seenHTML(key)}</section>
     <section class="sec cm-sec"><div class="sec-row"><span class="h-serif">Comentários</span></div>
       <div id="cm-list" class="cm-list">${commentsHTML(key)}</div>
@@ -1910,7 +1917,7 @@ document.addEventListener('input',ev=>{if(ev.target.id==='note-text'){saveDraft(
 /* ====================================================================== actions */
 // Everything only the Committee may do. The online version enforces the same list on the server.
 const COMMITTEE_ONLY=new Set(['phase','saveed','just','present','addcand','newcand','rmcand','allpresent','open','reveal','tiebreak','decide','undecide','resetb',
-  'edit','saveedit','askrm','rmok','addmember','askclose','nudge','setrsvp','unsetrsvp','person','proxyvote','proxycast','allpresent','closeok','askreset','resetok','addnote','rmnote','rmfile','askendnight','endnightok','copylink','newlink','addmascot','addhist','savehist','rmhist','histform','savehistform','hfnophoto']);
+  'edit','saveedit','askrm','rmok','addmember','askclose','nudge','dropfile','setrsvp','unsetrsvp','person','proxyvote','proxycast','allpresent','closeok','askreset','resetok','addnote','rmnote','rmfile','askendnight','endnightok','copylink','newlink','addmascot','addhist','savehist','rmhist','histform','savehistform','hfnophoto']);
 // Square-crop profile photos to 400px so they stay light
 /* Profile photo: the person drags and zooms it inside a circle before it is saved (400×400 JPEG) */
 function cropPhoto(file,name){return new Promise((res,rej)=>{
@@ -1973,14 +1980,12 @@ document.addEventListener('change',async ev=>{
   const m=me(),f=ev.target.files&&ev.target.files[0];ev.target.value='';
   if(!f)return;
   if(!(m&&m.committee)){toast('Reservado à Comissão');return}
-  const lim=ONLINE?0.65:1.5;if(f.size>lim*1048576){toast(`Ficheiro acima de ${String(lim).replace('.',',')} MB`);return}
+  const isImgF=(f.type||'').startsWith('image/');const lim=ONLINE?0.65:1.5;if(!isImgF&&f.size>lim*1048576){toast(`Ficheiro acima de ${String(lim).replace('.',',')} MB`);return}
   const r=new FileReader();
-  r.onload=()=>{const fid='f'+Date.now().toString(36);const ta=$('#note-text'),cap=ta?ta.value.trim():'';
-    const doc={year:S.edition.year,name:f.name,type:f.type||'application/octet-stream',size:f.size,data:r.result,by:m.id,at:Date.now()};if(cap)doc.caption=cap;
-    Store.set('files.'+fid,doc);
-    if(!Store.persist()){Store.set('files.'+fid,undefined);Store.persist();toast(ONLINE?'Ficheiro grande demais':'Sem espaço no modo de teste');return}
-    if(ta)ta.value='';if(cap)saveDraft('');render();toast(cap?'Aviso publicado com anexo':'Ficheiro publicado');
-    Promise.resolve(Remote.lastCommit).then(()=>notify('noticefile',{id:fid}))};
+  const stage=data=>{UI.pendingFile={name:f.name,type:f.type||'application/octet-stream',size:Math.round(data.length*0.75),data};render();
+    const ta=$('#note-text');if(ta)ta.focus();toast('Anexo pronto · escreva a descrição e publique')};
+  if((f.type||'').startsWith('image/')&&!/gif|svg/.test(f.type)){shrinkImage(f).then(stage).catch(()=>toast('Não foi possível ler a imagem'));return}
+  r.onload=()=>stage(r.result);
   r.readAsDataURL(f);
 });
 document.addEventListener('click',ev=>{
@@ -2013,7 +2018,13 @@ document.addEventListener('click',ev=>{
     case 'rmmedia':{const x=S.media[id];if(!x||!(x.by===m.id||m.committee)){toast('Só o autor ou a Comissão pode apagar');return}
       if(UI.confirm!=='rmm-'+id){UI.confirm='rmm-'+id;el.textContent='Confirmar?';el.style.color='var(--wine-ink)';return}
       UI.confirm=null;const wasSheet=!!$('#layer').innerHTML;Store.one('media.'+id,undefined);if(wasSheet)viewAlbum(x.year);toast('Apagado do álbum');return}
-    case 'addnote':{const t=$('#note-text').value.trim();if(!t){toast('Escreva o aviso');return}const nid='n'+Date.now().toString(36);saveDraft('');Store.one('notes.'+nid,{year:S.edition.year,text:t,by:m.id,at:Date.now()});notify('notice',{id:nid});toast('Aviso publicado');return}
+    case 'addnote':{const t=$('#note-text').value.trim(),pf=UI.pendingFile;
+      if(pf){const fid='f'+Date.now().toString(36);const doc={year:S.edition.year,name:pf.name,type:pf.type,size:pf.size,data:pf.data,by:m.id,at:Date.now()};if(t)doc.caption=t;
+        Store.set('files.'+fid,doc);
+        if(!Store.persist()){Store.set('files.'+fid,undefined);Store.persist();toast(ONLINE?'Anexo grande demais':'Sem espaço no modo de teste');return}
+        UI.pendingFile=null;saveDraft('');render();toast('Aviso publicado');Promise.resolve(Remote.lastCommit).then(()=>notify('noticefile',{id:fid}));return}
+      if(!t){toast('Escreva o aviso ou anexe uma imagem');return}const nid='n'+Date.now().toString(36);saveDraft('');Store.one('notes.'+nid,{year:S.edition.year,text:t,by:m.id,at:Date.now()});notify('notice',{id:nid});toast('Aviso publicado');return}
+    case 'dropfile':UI.pendingFile=null;render();return;
     case 'dropdraft':{saveDraft('');const ta=$('#note-text');if(ta)ta.value='';toast('Rascunho descartado');return}
     case 'rmnote':case 'rmfile':{const t=(a==='rmnote'?'note:':'file:')+id;
       commentsFor(t).forEach(([cid])=>Store.set('comments.'+cid,undefined));
