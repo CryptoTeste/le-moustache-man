@@ -876,7 +876,7 @@ const ICON={
  regras:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>',
  comissao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'
 };
-const TABS=[['jantar','JANTAR'],['votar','VOTAÇÃO'],['galeria','GALERIA'],['regras','REGRAS'],['comissao','COMISSÃO']];
+const TABS=[['jantar','JANTAR'],['votar','URNAS'],['galeria','BIGODES'],['regras','ESTATUTOS'],['comissao','COMISSÃO']];
 function route(){const h=location.hash.slice(1);let r=TABS.some(t=>t[0]===h)?h:'jantar';if(r==='comissao'&&!(me()&&me().committee))r='jantar';return r}
 
 /* ---------- Entrada ---------- */
@@ -913,7 +913,7 @@ function vJantar(){
   if(e.phase==='encerrada'){
     reply=`<div class="notice green"><b>Edição ${e.year} encerrada.</b><span>Os vencedores já estão no Livro de honra.</span></div>`;
   }else if(e.phase==='noite'){
-    reply=S.present[m.id]?`<div class="notice green"><b>Presença registada.</b><span>A urna está no separador Votação.</span></div>`
+    reply=S.present[m.id]?`<div class="notice green"><b>Presença registada.</b><span>A urna está no separador Urnas.</span></div>`
       :`<div class="notice brass"><b>O jantar está a decorrer.</b><span>Peça à Comissão para registar a sua presença. Só os presentes votam.</span></div>`;
   }else if(st==='excluido'){
     reply=`<div class="notice wine"><b>Não respondeu dentro do prazo.</b><span>Fica excluído desta edição, salvo decisão em contrário da Comissão. O silêncio não é um bigode (Art. 5.º).</span></div>`;
@@ -1522,7 +1522,7 @@ function vComissao(){
       ${editable&&k==='bigode'?`<div class="btn-row"><button class="btn sm" data-a="allpresent">Todos os presentes</button>
         <select id="add-${k}" aria-label="Escolher candidato" style="flex:1 1 150px;min-width:0;padding:8px 34px 8px 10px;background-position:right 10px center"><option value="">Escolher…</option>${pool.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
         <button class="btn sm" data-a="addcand" data-k="${k}">Nomear</button></div>`:''}
-      ${editable&&k==='mascote'?`<p class="note">Os membros propõem nomes no separador Votação. Ao abrir a urna, as propostas fecham. Sem prémio: o eleito torna-se Mascote do Bigode, com convite vitalício.</p>`:''}
+      ${editable&&k==='mascote'?`<p class="note">Os membros propõem nomes no separador Urnas. Ao abrir a urna, as propostas fecham. Sem prémio: o eleito torna-se Mascote do Bigode, com convite vitalício.</p>`:''}
       <div class="btn-row">
         ${editable?`<button class="btn sm brass" data-a="open" data-k="${k}" ${!canOpen(k)?'disabled':''}>Abrir urna</button>`:''}
         ${b.open?`<button class="btn sm wine" data-a="reveal" data-k="${k}">Selar e revelar</button>`:''}
@@ -1584,7 +1584,7 @@ function vComissao(){
     <p class="note">Ficam com convite vitalício e aparecem no Livro de honra no ano em que foram eleitas.</p></div></section>`;
   const hist=S.history.slice().sort((a,b)=>b.year-a.year);
   sec.arquivo=`<section class="sec"><div class="sec-row"><span class="h-serif">Edições anteriores</span><span class="note">Livro de honra</span></div>
-    <p class="note">Cada jantar com a data, o local, o Melhor Bigode, a Mascote e a fotografia de grupo. Todos os membros veem na Galeria.</p>
+    <p class="note">Cada jantar com a data, o local, o Melhor Bigode, a Mascote e a fotografia de grupo. Todos os membros veem no separador Bigodes.</p>
     <div class="list">${hist.map(h=>`<div class="row">${groupPhoto(h.year)?`<img src="${groupPhoto(h.year).data}" alt="" style="width:44px;height:44px;object-fit:cover;flex:none">`:`<span class="year">${h.year}</span>`}
       <div class="nm"><b>${groupPhoto(h.year)?h.year+' · ':''}${S.people[h.bigode]?esc(S.people[h.bigode].name):'Sem Melhor Bigode'}</b><small>${S.people[h.mascote]?'Mascote: '+esc(S.people[h.mascote].name):'Sem mascote'}${h.closedAt?' · registada pela app':''}</small></div>
       <button class="btn sm" data-a="histform" data-v="${h.year}">Editar</button></div>`).join('')||'<div class="empty">Ainda sem edições registadas.</div>'}</div>
